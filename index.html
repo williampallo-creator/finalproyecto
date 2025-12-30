@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>PROYECTO FINAL - CONTROL REMOTO</title>
+<style>
+body { font-family: Arial; background:#0f172a; color:#e5e7eb; text-align:center; }
+.card { background:#1e293b; padding:20px; margin:20px auto; max-width:600px; border-radius:10px; }
+.bar { height:20px; background:#22c55e; width:0%; }
+.log { background:#020617; padding:10px; height:120px; overflow:auto; text-align:left; }
+</style>
+</head>
+<body>
+
+<h2>TUVN – AUTOMATIZACIÓN E INSTRUMENTACIÓN</h2>
+<h3>Proyecto Final – Control Remoto</h3>
+<p><b>Autores:</b> Christopher Nacimba – William Pallo</p>
+
+<div class="card">
+  <button onclick="connect()">🔵 Conectar BLE</button>
+  <p id="status">No conectado</p>
+</div>
+
+<div class="card">
+  <h3>Gestos IA</h3>
+  Gestos 1: <div class="bar" id="g1"></div>
+  Gestos 2: <div class="bar" id="g2"></div>
+</div>
+
+<div class="card">
+  <button onclick="send('MOTOR_ON')">Motor ON</button>
+  <button onclick="send('MOTOR_OFF')">Motor OFF</button>
+  <button onclick="send('LUB_ON')">Lubricador ON</button>
+  <button onclick="send('LUB_OFF')">Lubricador OFF</button>
+</div>
+
+<div class="card">
+  <h3>Histórico de Paros</h3>
+  <div class="log" id="log"></div>
+</div>
+
+<script>
+let device, cmdChar;
+
+async function connect() {
+  device = await navigator.bluetooth.requestDevice({
+    filters: [{ name: 'ESP32_GESTOS_BLE' }],
+    optionalServices: ['12345678-1234-1234-1234-1234567890ab']
+  });
+
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService('12345678-1234-1234-1234-1234567890ab');
+
+  cmdChar = await service.getCharacteristic('abcd1234-1');
+  const dataChar = await service.getCharacteristic('abcd1234-2');
+
+  dataChar.startNotifications();
+  dataChar.addEventListener('characteristicvaluechanged', e => {
+    const data = JSON.parse(new TextDecoder().decode(e.target.value));
+    document.getElementById('g1').style.width = (data.g1 * 100) + "%";
+    document.getElementById('g2').style.width = (data.g2 * 100) + "%";
+
+    if (!data.motor) {
+      document.getElementById('log').innerHTML +=
+        "🔴 Paro por IA - " + new Date().toLocaleString() + "<br>";
+    }
+  });
+
+  document.getElementById("status").innerText = "Conectado";
+}
+
+function send(cmd) {
+  cmdChar.writeValue(new TextEncoder().encode(cmd));
+}
+</script>
+
+</body>
+</html>
